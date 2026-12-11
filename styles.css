@@ -24,6 +24,13 @@
   --floor-h:clamp(46px,6.4vh,64px);
   --gap:clamp(.95rem,1.5vw,1.7rem);
   --pad-x:clamp(1.2rem,3.2vw,2.7rem);
+
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-in-out:cubic-bezier(.65,0,.35,1);
+  --ease-pop:cubic-bezier(.34,1.3,.64,1);
+  --dur-fast:120ms;
+  --dur-base:200ms;
+  --dur-slow:300ms;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{font-size:18px;scroll-behavior:smooth;scrollbar-gutter:stable}
@@ -90,23 +97,31 @@ body.menu-open .top{background:transparent;border-bottom-color:transparent;-webk
   content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
   background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .25s;
 }
-.nav a:hover,.nav a.active{color:var(--red)}
-.nav a:hover::after,.nav a.active::after{transform:scaleX(1)}
+.nav a.active{color:var(--red)}
+.nav a.active::after{transform:scaleX(1)}
+@media (hover:hover) and (pointer:fine){
+  .nav a:hover{color:var(--red)}
+  .nav a:hover::after{transform:scaleX(1)}
+}
 .top-actions{display:flex;align-items:center;gap:clamp(.7rem,1.4vw,1.2rem);justify-self:end}
 .ig-link{
   font-size:.69rem;letter-spacing:.06em;color:var(--muted);transition:color .2s;
   border-bottom:1px solid transparent;
 }
-.ig-link:hover{color:var(--red);border-bottom-color:var(--red)}
+@media (hover:hover) and (pointer:fine){
+  .ig-link:hover{color:var(--red);border-bottom-color:var(--red)}
+}
 .bag-btn{
   background:transparent;border:1px solid var(--ink);color:var(--ink);
   padding:.58rem 1rem;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;
   cursor:pointer;transition:.22s;border-radius:2px;display:flex;gap:.5rem;align-items:center;
   min-height:44px;                     /* comfortable thumb target */
 }
-.bag-btn:hover{background:var(--ink);color:var(--bone)}
 .bag-btn span{color:var(--red);font-weight:600}
-.bag-btn:hover span{color:var(--bone)}
+@media (hover:hover) and (pointer:fine){
+  .bag-btn:hover{background:var(--ink);color:var(--bone)}
+  .bag-btn:hover span{color:var(--bone)}
+}
 .menu-btn{
   display:none;background:none;border:none;width:44px;height:44px;cursor:pointer;
   position:relative;
@@ -136,9 +151,11 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   border-bottom:1px solid var(--line);padding:.55rem 0;transition:color .2s;
 }
 .menu-nav a span{font-family:var(--sans);font-size:.6rem;letter-spacing:.2em;color:var(--red);font-weight:500}
-.menu-nav a:hover{color:var(--red)}
 .menu-foot{display:grid;gap:.55rem;font-size:.72rem;color:var(--muted);letter-spacing:.04em}
-.menu-foot a:hover{color:var(--red)}
+@media (hover:hover) and (pointer:fine){
+  .menu-nav a:hover{color:var(--red)}
+  .menu-foot a:hover{color:var(--red)}
+}
 
 /* =================================================================
    HERO — the rack
@@ -202,12 +219,16 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
 .cluster{
   display:flex;justify-content:center;align-items:flex-start;
   gap:clamp(4px,.8vw,14px);
+  transition:transform .55s cubic-bezier(.2,.8,.3,1);
+  will-change:transform;
 }
+.cluster.is-dragging{transition:none}
 .rail-bar{
-  position:absolute;top:0;left:0;right:0;height:6px;border-radius:4px;z-index:1;
+  position:absolute;top:0;left:50%;right:auto;width:100%;height:6px;border-radius:4px;z-index:1;
   /* the hook's crook sits above the bar's natural centreline — lift the rail
      by 2.1% of the garment height so the bar passes through the hook, not under it */
   translate:0 calc(-50% - var(--turn-h) * .021);
+  transform:translateX(-50%);   /* JS widens this to the drop and slides it with the pieces */
   background:linear-gradient(180deg,#d8d2c6,#b9b2a5 52%,#a19a8d);
   box-shadow:0 4px 12px rgba(22,21,20,.14),inset 0 1px 0 rgba(255,255,255,.8);
 }
@@ -220,6 +241,10 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
 }
 .rail-bar::before{left:-7px}
 .rail-bar::after{right:-7px}
+/* an endless pipe has no ends — no wall brackets, and it spans the rail */
+.rail.is-loop{padding-inline:0}
+.rail.is-loop .rail-bar::before,
+.rail.is-loop .rail-bar::after{display:none}
 
 /* pieces -------------------------------------------------------- */
 .rack-piece{
@@ -281,30 +306,90 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   filter:drop-shadow(0 40px 50px rgba(22,21,20,.24));
 }
 
-/* paper price tag — hangs from the cloth once it is clicked */
-.tag{
-  position:absolute;top:6%;left:57%;rotate:5deg;z-index:4;
-  background:linear-gradient(180deg,#fffdf8,#f4eee2);color:var(--ink);
-  border:1px solid rgba(22,21,20,.16);border-radius:2px;
-  font-family:var(--serif);font-size:.68rem;letter-spacing:.03em;
-  padding:.36rem .55rem .38rem .68rem;
-  box-shadow:0 10px 18px -12px rgba(22,21,20,.5);
-  opacity:0;transform:translateY(-10px);
-  transition:opacity .35s,transform .35s;
-  pointer-events:none;white-space:nowrap;
+/* ================= hang tags =================
+   Paper ticket after the label-template trade: 2 × 3.5 proportions,
+   clipped top corners, a punched hole 1/4 in below the edge and a red
+   thread. The body is clipped; the thread and hole sit on the wrapper
+   so they can extend past the paper. (The product view has its own,
+   full-screen ticket — see THE TAG.) */
+.tag,.card-tag{
+  --tag-w:66px;
+  --thread:15px;
+  position:absolute;z-index:6;
+  width:var(--tag-w);
+  aspect-ratio:2/3.5;
+  transform:rotate(5deg);
+  transform-origin:50% 0;
+  opacity:0;
+  transition:opacity .28s ease,transform .28s ease;
+  pointer-events:none;
+  text-align:center;
+  color:var(--ink);
+  filter:drop-shadow(0 16px 18px rgba(22,21,20,.18));
 }
+.tag::before,.card-tag::before{
+  content:"";position:absolute;left:50%;top:calc(-1 * var(--thread));
+  width:1.5px;height:calc(var(--thread) + 7.15% + 2px);
+  border-radius:2px;
+  background:linear-gradient(180deg,#d00025 0%,#940018 72%,#6f0012 100%);
+  transform:translateX(-50%) rotate(7deg);
+  transform-origin:50% 100%;
+  z-index:1;
+}
+.tag::after,.card-tag::after{
+  content:"";position:absolute;left:50%;top:7.15%;width:6.6%;aspect-ratio:1;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:radial-gradient(circle at 42% 34%,#d9d1c2,#f5f1ea 62%);
+  box-shadow:inset 0 1px 2px rgba(22,21,20,.58),0 0 0 1px rgba(22,21,20,.18);
+  z-index:3;
+}
+.ht-body{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;
+  padding:14.5% 8.5% 7.5%;
+  background:linear-gradient(180deg,#fffdf8 0%,#f7f0e4 58%,#eee4d2 100%);
+  border:1px solid rgba(22,21,20,.18);
+  clip-path:polygon(12.5% 0,87.5% 0,100% 7.15%,100% 100%,0 100%,0 7.15%);
+  overflow:hidden;
+}
+.ht-brand{
+  font-family:var(--sans);font-size:calc(var(--tag-w) * .075);font-weight:600;
+  letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;color:var(--red);
+  line-height:1;
+}
+.ht-name{
+  margin-top:calc(var(--tag-w) * .095);
+  font-family:var(--serif);font-size:calc(var(--tag-w) * .105);line-height:1.12;
+  max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.ht-price{
+  margin-top:auto;padding-top:calc(var(--tag-w) * .06);
+  font-family:var(--serif);font-size:calc(var(--tag-w) * .21);line-height:1;
+  letter-spacing:.01em;font-variant-numeric:tabular-nums;
+}
+.ht-meta{
+  display:grid;gap:calc(var(--tag-w) * .028);margin-top:calc(var(--tag-w) * .07);
+  font-size:calc(var(--tag-w) * .055);line-height:1.2;letter-spacing:.075em;
+  text-transform:uppercase;color:var(--muted);
+}
+.ht-barcode{
+  width:72%;height:calc(var(--tag-w) * .12);margin-top:calc(var(--tag-w) * .065);
+  background-color:#fffdf8;
+  background-image:
+    repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 7px),
+    repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 11px);
+  opacity:.8;
+}
+.ht-sku{
+  margin-top:calc(var(--tag-w) * .03);
+  font-size:calc(var(--tag-w) * .048);line-height:1;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.tag{--tag-w:66px;--thread:34px;top:4%;left:58%}
 .rack-piece.pinned .tag,
-.rack-piece.out .tag{opacity:1;transform:none}
-.tag::before{
-  content:"";position:absolute;top:-17px;left:13px;width:1px;height:18px;
-  background:linear-gradient(var(--red),#9d0020);
-  transform:rotate(8deg);transform-origin:bottom;
-}
-.tag::after{
-  content:"";position:absolute;top:7px;left:7px;width:5px;height:5px;
-  border:1.2px solid var(--red);border-radius:50%;background:var(--bone);
-}
-.tag b{font-weight:600;color:var(--red)}
+.rack-piece.out .tag{opacity:1;transform:rotate(5deg)}
 
 /* floor --------------------------------------------------------- */
 .room-floor{
@@ -324,8 +409,38 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
 @keyframes cue{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 
 /* phone rack slider — a visible, physical-feeling rail control */
-.rack-move{display:none}
+.rack-move{
+  display:none;
+  position:absolute;left:50%;bottom:.55rem;transform:translateX(-50%);z-index:8;
+  align-items:center;gap:.35rem;
+  padding:.2rem .28rem;border-radius:999px;
+  background:rgba(245,241,234,.94);border:1px solid rgba(22,21,20,.18);
+  box-shadow:0 10px 28px -14px rgba(22,21,20,.55);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  -webkit-tap-highlight-color:transparent;user-select:none;cursor:grab;
+  touch-action:none;
+  transition:opacity .3s;
+}
+/* only when the drop is longer than the pipe it stands on */
+.rail.is-overflow ~ .rack-move{display:flex}
+.rack-move.is-panning{cursor:grabbing}
+.rack-move span{
+  padding:0 .3rem;white-space:nowrap;user-select:none;
+  font-size:.53rem;font-weight:500;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);
+}
+.rack-move button{
+  width:44px;height:44px;border:0;border-radius:50%;
+  display:grid;place-items:center;background:var(--ink);color:var(--bone);
+  font:inherit;font-size:1rem;line-height:1;cursor:pointer;
+  transition:opacity .2s,transform .15s,background .2s;
+}
+@media (hover:hover) and (pointer:fine){
+  .rack-move button:hover{background:var(--red)}
+}
+.rack-move button:active{transform:scale(.93)}
+.rack-move button:disabled{opacity:.24;cursor:default;background:var(--ink)}
 .rack-move button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.rack-page.pinned-mode .rack-move{opacity:0;pointer-events:none}
 
 /* =================================================================
    TRUST STRIP — clear, honest store cues
@@ -403,27 +518,10 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
 }
 .card:hover .card-turn .turn-layer{filter:drop-shadow(0 26px 30px rgba(22,21,20,.2))}
 .card-tag{
-  position:absolute;top:9%;right:7%;z-index:5;
-  display:flex;align-items:center;gap:.3rem;
-  background:linear-gradient(180deg,#fffdf8,#f4eee2);color:var(--ink);
-  border:1px solid rgba(22,21,20,.16);border-radius:2px;
-  font-family:var(--serif);font-size:.72rem;letter-spacing:.02em;
-  padding:.32rem .5rem .34rem .64rem;
-  box-shadow:0 10px 18px -12px rgba(22,21,20,.5);
-  opacity:0;transform:translateY(-6px) rotate(4deg);
-  transition:opacity .3s,transform .3s;pointer-events:none;
+  --tag-w:66px;--thread:24px;
+  top:14.5%;right:5%;left:auto;
 }
-.card-tag::before{
-  content:"";position:absolute;left:6px;top:50%;width:5px;height:5px;
-  transform:translateY(-50%);
-  border:1.2px solid var(--red);border-radius:50%;background:var(--paper);
-}
-.card-tag::after{
-  content:"";position:absolute;left:8px;top:-20px;width:1px;height:22px;
-  background:linear-gradient(var(--red),#9d0020);
-  transform:rotate(8deg);transform-origin:bottom;
-}
-.card:hover .card-tag,.card:focus-within .card-tag{opacity:1;transform:rotate(4deg)}
+.card:hover .card-tag,.card:focus-within .card-tag{opacity:1;transform:rotate(5deg)}
 .card-hint{
   position:absolute;bottom:2%;left:50%;transform:translateX(-50%);
   font-size:.58rem;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);
@@ -729,7 +827,9 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   --pv-bar-y:18px;
   position:fixed;inset:0;z-index:80;
   height:100vh;height:100svh;
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);   /* cloth | tag */
+  grid-template-rows:auto minmax(0,1fr);
   background:
     radial-gradient(58% 44% at 74% 6%,rgba(228,0,43,.055),transparent 70%),
     radial-gradient(46% 38% at 12% 90%,rgba(22,21,20,.045),transparent 70%),
@@ -737,6 +837,9 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   color:var(--ink);
   animation:pvIn .36s cubic-bezier(.2,.8,.3,1);
 }
+.pview-top{grid-column:1/-1;grid-row:1}
+.pview-stage{grid-column:1;grid-row:2}
+.pview-info{grid-column:2;grid-row:2}
 .pview[hidden]{display:none}
 .pview:focus{outline:none}
 @keyframes pvIn{from{opacity:0}to{opacity:1}}
@@ -832,55 +935,77 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   filter:drop-shadow(0 46px 54px rgba(22,21,20,.26));
 }
 
-/* paper price tag, threaded through the hanger */
-.pv-tag{
-  position:absolute;top:3.4%;left:56%;z-index:5;
-  display:flex;flex-direction:column;align-items:center;gap:.06rem;
-  min-width:72px;padding:.9rem .62rem .42rem;
-  background:linear-gradient(180deg,#fffdf8 0%,#f4eee2 100%);
-  color:var(--ink);border:1px solid rgba(22,21,20,.16);border-radius:2px;
-  box-shadow:0 16px 28px -18px rgba(22,21,20,.6),inset 0 1px 0 #fff;
-  transform:rotate(5deg);transform-origin:50% -22%;
-  opacity:0;transition:opacity .35s;
-  pointer-events:none;white-space:nowrap;
-  clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
-}
-.pv-piece.is-active .pv-tag{opacity:1}
-.pv-tag::before{
-  content:"";position:absolute;left:50%;top:-26px;width:1px;height:28px;
-  background:linear-gradient(var(--red),#9d0020);
-  transform:translateX(-50%) rotate(6deg);transform-origin:bottom;
-}
-.pv-tag::after{
-  content:"";position:absolute;left:50%;top:5px;width:7px;height:7px;
-  transform:translateX(-50%);
-  border:1.5px solid var(--red);border-radius:50%;background:var(--bone);
-}
-.pv-tag-brand{
-  font-family:var(--sans);font-size:.44rem;font-weight:600;letter-spacing:.22em;
-  text-transform:uppercase;color:var(--red);line-height:1;
-}
-.pv-tag-price{
-  font-family:var(--serif);font-size:1.04rem;line-height:1;letter-spacing:.02em;
-}
-@media (max-width:400px){
-  .pv-tag{transform:rotate(4deg) scale(.86)}
-}
-
-/* buy panel ---------------------------------------------------- */
+/* =================================================================
+   THE TAG — half the screen
+   The old bottom card is gone: the right half is one big paper ticket,
+   pegged to the wall with a red thread through a punched hole. The peg
+   and thread live on the wrapper so the clip-path on the paper can't
+   cut them off, and so the ticket is never floating in mid-air.
+   ================================================================= */
 .pview-info{
+  --tag-top:clamp(56px,8vh,92px);   /* paper top edge, from the panel top */
+  --peg:clamp(20px,3.6vh,38px);     /* nail, from the panel top */
+  --hole:clamp(30px,4.4vh,46px);    /* hole centre, below the paper edge */
+  --edge:clamp(1.1rem,2.6vw,2.6rem);
   position:relative;z-index:6;
-  display:grid;
-  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) minmax(340px,auto);
-  grid-template-areas:"head desc buy" "foot foot foot";
-  column-gap:clamp(1.5rem,3.2vw,3.4rem);
-  row-gap:.45rem;
-  align-items:end;
-  padding:1.05rem var(--pad-x) calc(env(safe-area-inset-bottom,0px) + .95rem);
-  border-top:1px solid var(--line);
-  background:var(--bone);
+  padding:var(--tag-top) var(--edge) var(--edge);
+  background:linear-gradient(180deg,#f1ece2 0%,#eae3d5 100%);
+  border-left:1px solid var(--line);
 }
-.pview-head{grid-area:head;display:grid;gap:.28rem;min-width:0}
+/* the nail the thread is tied to */
+.pview-info::after{
+  content:"";position:absolute;left:50%;top:var(--peg);z-index:4;
+  width:13px;height:13px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 36% 30%,#c9c1b2,#8e8676 62%,#6b6459);
+  box-shadow:0 2px 4px rgba(22,21,20,.45),inset 0 1px 0 rgba(255,255,255,.5);
+}
+/* the thread: nail → punched hole, laid over the paper edge */
+.pview-info::before{
+  content:"";position:absolute;left:50%;top:var(--peg);z-index:3;
+  width:2px;height:calc(var(--tag-top) + var(--hole) - var(--peg));
+  border-radius:2px;
+  background:linear-gradient(180deg,#d00025 0%,#940018 72%,#6f0012 100%);
+  transform:translateX(-50%) rotate(.6deg);
+  transform-origin:50% 0;
+}
+/* the paper itself */
+.pv-tagcard{
+  position:absolute;
+  inset:var(--tag-top) var(--edge) var(--edge) var(--edge);
+  z-index:1;
+  filter:drop-shadow(0 28px 34px rgba(22,21,20,.20));
+}
+.pv-tagbody{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:calc(var(--hole) + 14px) clamp(1.1rem,2.4vw,2.4rem) clamp(1rem,2vw,1.9rem);
+  background:linear-gradient(180deg,#fffdf8 0%,#f8f2e7 56%,#f0e7d7 100%);
+  border:1px solid rgba(22,21,20,.16);
+  clip-path:polygon(11% 0,89% 0,100% 6.4%,100% 100%,0 100%,0 6.4%);
+  overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;
+}
+/* the punched hole — centre column isn't clipped, so it survives */
+.pv-tagbody::after{
+  content:"";position:absolute;left:50%;top:var(--hole);z-index:2;
+  width:16px;height:16px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:#ddd5c5;
+  box-shadow:
+    inset 0 2px 3px rgba(22,21,20,.7),
+    inset 0 -1px 1px rgba(255,255,255,.55),
+    0 0 0 1px rgba(22,21,20,.24);
+}
+.pv-tagbrand{
+  font-family:var(--display);font-size:.66rem;letter-spacing:.2em;
+  text-align:center;color:var(--red);line-height:1;
+  padding-bottom:clamp(.7rem,1.6vh,1.1rem);
+  border-bottom:1px solid rgba(22,21,20,.14);
+}
+.pv-tagbrand span{color:var(--ink)}
+
+.pview-head{display:grid;gap:.4rem;min-width:0;padding-top:clamp(.9rem,2vh,1.5rem)}
 .pview-kind{
   font-size:.57rem;letter-spacing:.19em;text-transform:uppercase;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -888,15 +1013,47 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
 .pview-title{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;min-width:0}
 .pview-title h2{
   font-family:var(--serif);font-weight:500;line-height:.98;letter-spacing:-.01em;
-  font-size:clamp(1.9rem,2.6vw,2.5rem);
+  font-size:clamp(1.9rem,3vw,2.9rem);
 }
-.pview-price{font-family:var(--serif);font-size:1.45rem;color:var(--red);line-height:1}
+.pview-price{font-family:var(--serif);font-size:clamp(1.4rem,2vw,1.75rem);color:var(--red);line-height:1}
 .pview-desc{
-  grid-area:desc;align-self:end;max-width:48ch;
-  font-size:.82rem;line-height:1.6;color:var(--muted);
-  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+  margin-top:clamp(.7rem,1.6vh,1.1rem);max-width:52ch;
+  font-size:.84rem;line-height:1.62;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;
 }
-.pview-buy{grid-area:buy;display:grid;gap:.55rem;min-width:0}
+
+/* colour + size pickers, printed on the ticket */
+.pv-legend{
+  display:flex;align-items:baseline;gap:.5rem;
+  font-size:.56rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);
+}
+.pv-legend b{
+  font-weight:500;letter-spacing:.1em;color:var(--ink);text-transform:none;
+  font-size:.66rem;
+}
+.pv-colors{
+  display:grid;gap:.55rem;
+  margin-top:clamp(.9rem,2vh,1.4rem);
+  padding-top:clamp(.7rem,1.6vh,1.1rem);
+  border-top:1px solid rgba(22,21,20,.14);
+}
+.pv-swatches{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.swatch{
+  position:relative;width:30px;height:30px;padding:0;border-radius:50%;
+  background:var(--sw,#161514);cursor:pointer;
+  border:1px solid rgba(22,21,20,.28);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.28),inset 0 -2px 4px rgba(0,0,0,.3);
+  transition:transform .14s var(--ease-out),box-shadow .2s;
+}
+.swatch::after{
+  content:"";position:absolute;inset:-5px;border-radius:50%;
+  border:1.5px solid transparent;transition:border-color .2s;
+}
+.swatch.on::after{border-color:var(--ink)}
+.swatch[aria-checked="true"]{box-shadow:inset 0 1px 2px rgba(255,255,255,.28),inset 0 -2px 4px rgba(0,0,0,.3),0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)}
+.swatch:focus-visible{outline:2px solid var(--red);outline-offset:4px}
+
+.pview-buy{display:grid;gap:.55rem;min-width:0;margin-top:clamp(.9rem,2vh,1.4rem)}
 .pview-buy .sizes{margin:0}
 .pview-buy .sizes button{padding:.6rem 0;font-size:.75rem}
 .pview-cta{display:flex;gap:.5rem}
@@ -906,10 +1063,10 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
 }
 .pview-cta .primary.ghost{flex:0 0 auto;padding-inline:1.1rem}
 .pview-foot{
-  grid-area:foot;display:flex;align-items:center;justify-content:space-between;
-  gap:1rem;margin-top:.1rem;
+  display:grid;gap:.5rem;justify-items:start;
+  padding-top:clamp(.8rem,1.8vh,1.2rem);
 }
-.pview-note{font-size:.57rem;letter-spacing:.06em;color:var(--muted)}
+.pview-note{font-size:.57rem;letter-spacing:.06em;color:var(--muted);max-width:56ch}
 .pview-dots{display:flex;align-items:center;gap:.05rem}
 .pview-dot{
   width:32px;height:36px;display:grid;place-items:center;
@@ -919,9 +1076,19 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   content:"";width:6px;height:6px;border-radius:50%;background:var(--line-2);
   transition:width .3s,background .3s,border-radius .3s;
 }
-.pview-dot:hover::before{background:var(--ink)}
 .pview-dot.on::before{width:24px;border-radius:99px;background:var(--ink)}
 .pview-dot:focus-visible{outline:2px solid var(--red);outline-offset:-3px}
+
+/* barcode, printed along the foot of the ticket */
+.pv-barcode{
+  display:block;height:clamp(22px,3.4vh,32px);margin-top:clamp(.7rem,1.6vh,1.1rem);
+  background-color:#fffdf8;
+  background-image:
+    repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 9px),
+    repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 15px);
+  opacity:.72;
+}
 
 .scrim{position:fixed;inset:0;background:rgba(22,21,20,.42);z-index:55;pointer-events:none}
 .scrim[hidden]{display:none}
@@ -1086,48 +1253,72 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   .foot-row{flex-direction:column;align-items:flex-start;gap:.8rem}
 }
 
-/* product view on phones — the garment owns the stage */
+/* product view on phones — cloth on top, the tag takes the card's place */
 @media (max-width:900px){
-  .pview{--pv-bar-y:14px}
+  .pview{
+    --pv-bar-y:14px;
+    grid-template-columns:minmax(0,1fr);
+    /* rows follow their content so the paper can grow — the sheet scrolls,
+       nothing scrolls inside the tag */
+    grid-template-rows:auto auto auto;
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  .pview-stage{grid-column:1;grid-row:2;min-height:clamp(240px,44svh,420px)}
   .pview-top{padding-top:calc(env(safe-area-inset-top,0px) + .3rem)}
   .pview-brand{display:none}
   .pview-count{font-size:.58rem}
   .pview-bag{min-height:42px;padding:0 .75rem}
   .pview-info{
-    display:flex;flex-direction:column;align-items:stretch;
-    gap:.55rem;
-    padding:.8rem var(--pad-x) calc(env(safe-area-inset-bottom,0px) + .7rem);
+    --tag-top:38px;--peg:14px;--hole:22px;
+    --edge:clamp(.85rem,4vw,1.3rem);
+    grid-column:1;grid-row:3;
+    padding:var(--tag-top) var(--edge) calc(env(safe-area-inset-bottom,0px) + .7rem);
+    border-left:none;border-top:1px solid var(--line);
   }
-  .pview-head{gap:.14rem}
+  /* in flow on phones so the row grows with the ticket */
+  .pv-tagcard{position:relative;inset:auto;filter:drop-shadow(0 16px 20px rgba(22,21,20,.18))}
+  .pv-tagbody{
+    position:relative;inset:auto;
+    overflow:visible;                 /* the paper grows with its contents */
+    padding:calc(var(--hole) + 10px) clamp(.95rem,4.4vw,1.4rem) .9rem;
+    clip-path:polygon(9% 0,91% 0,100% 4.6%,100% 100%,0 100%,0 4.6%);
+  }
+  .pv-tagbody::after{width:13px;height:13px}
+  .pview-info::before{width:1.5px}
+  .pv-tagbrand{font-size:.58rem;padding-bottom:.5rem}
+  .pview-head{gap:.14rem;padding-top:.7rem}
   .pview-kind{font-size:.52rem;letter-spacing:.16em}
   .pview-title{gap:.65rem}
   .pview-title h2{font-size:clamp(1.5rem,7.4vw,1.95rem)}
   .pview-price{font-size:1.05rem}
-  .pview-desc{font-size:.8rem;line-height:1.5;-webkit-line-clamp:2;max-width:none}
-  .pview-buy{gap:.48rem}
+  .pview-desc{font-size:.8rem;line-height:1.5;-webkit-line-clamp:2;max-width:none;margin-top:.6rem}
+  .pv-colors{margin-top:.7rem;padding-top:.55rem;gap:.45rem}
+  .swatch{width:28px;height:28px}
+  .pview-buy{gap:.48rem;margin-top:.7rem}
   .pview-buy .sizes button{padding:.52rem 0;font-size:.73rem}
   .pview-cta{gap:.45rem}
   .pview-cta .primary{padding:.8rem .65rem;font-size:.6rem;letter-spacing:.12em}
   .pview-cta .primary.ghost{padding-inline:.8rem}
-  .pview-foot{justify-content:center;margin-top:0}
+  .pview-foot{justify-items:center;margin-top:auto;padding-top:.6rem}
   .pview-note{display:none}
+  .pv-barcode{display:none}          /* the cloth gets the room instead */
   .pview-dot{width:30px;height:30px}
   .pview-bar i{width:20px;height:38px}
   .pview-bar i:first-child{left:7px}
   .pview-bar i:last-child{right:7px}
-  .pv-tag{font-size:.95rem}
 }
 @media (max-width:900px) and (max-height:700px){
   .pview-kind{display:none}
   .pview-desc{display:none}
-  .pview-info{gap:.45rem;padding-top:.62rem}
+  .pview-head{padding-top:.5rem}
   .pview-title h2{font-size:1.4rem}
   .pview-price{font-size:.98rem}
   .pview-buy .sizes button{padding:.45rem 0}
   .pview-cta .primary{padding:.7rem .65rem}
 }
 @media (max-width:900px) and (max-height:600px){
-  .pview-info{gap:.36rem;padding-top:.52rem}
+  .pview-info{--tag-top:30px}
+  .pv-tagbody{padding-top:calc(var(--hole) + 6px);padding-bottom:.6rem}
   .pview-title h2{font-size:1.28rem}
   .pview-price{font-size:.94rem}
   .pview-buy .sizes button{padding:.38rem 0;font-size:.68rem}
@@ -1152,7 +1343,6 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   .foot-word{font-size:19vw}
 }
 @media (max-width:420px){
-  .tag{font-size:.64rem}
   .card-stage{height:68vw}
   .hero h1{font-size:clamp(2rem,9.4vw,2.4rem)}
 }
@@ -1162,39 +1352,8 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   :root{--turn-h:clamp(270px,min(56vh,132vw,calc(100svh - 320px)),520px)}
   .hero{min-height:calc(100svh - 72px)}
   .rack-piece{width:33.333vw;margin-inline-start:0 !important}
-  .cluster{
-    transition:transform .55s cubic-bezier(.2,.8,.3,1);
-    will-change:transform;
-  }
-  .cluster.is-dragging{transition:none}
   .rail{touch-action:pan-y}
   .rail.is-panning{cursor:grabbing}
-  .rack-move{
-    position:absolute;left:50%;bottom:.55rem;transform:translateX(-50%);z-index:8;
-    display:flex;align-items:center;gap:.35rem;
-    padding:.2rem .28rem;border-radius:999px;
-    background:rgba(245,241,234,.94);border:1px solid rgba(22,21,20,.18);
-    box-shadow:0 10px 28px -14px rgba(22,21,20,.55);
-    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-    -webkit-tap-highlight-color:transparent;user-select:none;cursor:grab;
-    touch-action:none;
-    transition:opacity .3s;
-  }
-  .rack-move.is-panning{cursor:grabbing}
-  .rack-move span{
-    padding:0 .3rem;white-space:nowrap;user-select:none;
-    font-size:.53rem;font-weight:500;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);
-  }
-  .rack-move button{
-    width:44px;height:44px;border:0;border-radius:50%;
-    display:grid;place-items:center;background:var(--ink);color:var(--bone);
-    font:inherit;font-size:1rem;line-height:1;cursor:pointer;
-    transition:opacity .2s,transform .15s,background .2s;
-  }
-  .rack-move button:hover{background:var(--red)}
-  .rack-move button:active{transform:scale(.93)}
-  .rack-move button:disabled{opacity:.24;cursor:default;background:var(--ink)}
-  .rack-page.pinned-mode .rack-move{opacity:0;pointer-events:none}
 }
 @media (max-width:600px) and (max-height:620px){
   :root{--turn-h:clamp(220px,min(52vh,124vw,calc(100svh - 320px)),440px)}
@@ -1266,3 +1425,17 @@ body.menu-open .menu-btn span:last-child{top:22px;transform:rotate(-45deg)}
   .sparks{display:none}
   .card-turn{animation:none}
 }
+
+/* ================= grid tier =================
+   A piece that isn't a top seller doesn't get a hanger. It sits in the
+   collection as a normal product card: no bar, no hook, no sway — just
+   the photo, turning (or tilting) under the finger. */
+.card.is-grid .card-turn{
+  top:50%;height:94%;width:88%;
+  translate:-50% -50%;
+  transform-origin:50% 50%;
+  animation:none;
+}
+.pview.is-grid .pview-bar{opacity:0}
+.pview.is-grid .pv-piece{top:calc(50% - var(--pv-h,420px) / 2)}
+.pview.is-grid .pv-piece.is-active .pv-swing{animation:none}

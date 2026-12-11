@@ -1,13 +1,18 @@
 # THRYD. — build status & handoff
 
 Static storefront for **THRYD. / THIRD EYE**, built for RV2. No framework, no build
-step, no backend. Open `index.html` through a local server.
+step, no backend. Open `index.html` directly — `catalogue.js` carries the
+products for `file://` previews — or serve the folder:
 
 ```bash
 cd /home/rv2/projects/Clothing-Store
 python3 -m http.server 8099 --bind 127.0.0.1
 # http://127.0.0.1:8099/
 ```
+
+Served, the site reads `products.json`. Opened from disk, browsers block that
+fetch, so `app.js` uses the `catalogue.js` snapshot instead. `/admin` writes
+both files.
 
 ## Done
 
@@ -17,8 +22,8 @@ python3 -m http.server 8099 --bind 127.0.0.1
   On desktop hover the piece turns to the front and the neighbours slide along
   the pipe / dim, so the rail reacts like the 21st.dev reference. On touch, a
   sideways swipe turns the piece and slides the neighbours; vertical swipes
-  still scroll; a tap opens the piece. Rack is data-driven from `PRODUCTS` in
-  `app.js`.
+  still scroll; a tap opens the piece. Rack is data-driven from
+  `products.json` (`catalogue.js` carries the same list for `file://` previews).
 - **Collection** — five cards using the same turn engine. Desktop: drag or
   keyboard to rotate, click the hanger / media to open the product view, direct
   WhatsApp booking on each card. On touch, tap a card to open it; swipes scroll.
@@ -91,9 +96,13 @@ python3 -m http.server 8099 --bind 127.0.0.1
 - **Flip overshoot** — the old fling coast could travel past the face a drag was
   aiming at (a 180° flip landed back on the side). Replaced with `settle()`:
   a drag lands on the nearest face, and a short flick advances exactly one.
-- **Price tag** — removed the red block. The product view now has a cream paper
-  tag with a punched eyelet, red thread, `THRYD.` wordmark and the price; the
-  collection hover tag matches. Hidden on touch with the other hover effects.
+- **Price tag** — rebuilt as a real clothing hang tag after the Pack AI Studio
+  label template: 2 × 3.5 in proportions, clipped top corners, a punched hole
+  1/4 in below the edge and a red thread. The product-view ticket carries the
+  `THRYD.` wordmark, piece name, large price, selected size (updates with the
+  size chips), `Made in Bhopal` and a barcode/SKU; the hero and collection
+  hover tickets use the same paper shape. Hidden on touch with the other hover
+  effects except the product-view ticket.
 - **Safe area** — the product view and sheets pad with
   `env(safe-area-inset-bottom / -top)`.
 - **Focus** — opening the product view focuses the dialog itself, not the back
@@ -107,23 +116,46 @@ python3 -m http.server 8099 --bind 127.0.0.1
   XS–XL sizing should be confirmed by THRYD.
 - **Contact** — WhatsApp `+91 91363 06780`, Instagram `@thryd.777`,
   `hello@thryd.co` (currently used across the site).
-- **Photos / prices** — the five products are the supplied five. Swap via
-  `PRODUCTS` in `app.js`; lookbook tiles are static in `index.html`.
+- **Photos / prices** — the five products are the supplied five. Swap them in
+  `products.json` or through `/admin/`. Lookbook tiles are editorial and stay
+  static in `index.html`.
 
-## Swapping a product
+## Drops, tiers and the admin
 
-1. Drop transparent PNGs into `assets/products/<folder>/`:
-   `side.png`, `front.png`, `back.png`.
-2. Update the product object in `PRODUCTS` (`app.js`): `name`, `price`, `type`,
-   `fit`, `tone`, `desc`, `views` and `hooks`.
-3. `hooks` is the distance from the top of the image to the metal hook, as a
-   percentage of image height (e.g. `2.19`). The hero uses it with a `2.1%` bar
-   lift; the product view puts the piece's top on the bar centreline and offsets
-   each view by `-(hook - 0.1)%`. Reuse values if the new photo has the same
-   crop; otherwise nudge in small steps and re-check both surfaces so the crook
-   still grips the pipe.
-4. Update the matching lookbook `<figure>` in `index.html` if the photo or name
-   changes.
+Products live in **`products.json`**, not in `app.js`. Everything that counts
+pieces — stat band, card numbers, product-view total, the "5 pieces" copy, the
+lookbook lede, JSON-LD — is derived from that file at load. `catalogue.js` is
+the offline copy for `file://` previews; `/admin` rewrites it after every
+publish. If you edit `products.json` by hand, update `catalogue.js` too or test
+through a local server.
+
+Two tiers:
+
+- **`rack`** — a top seller. Hangs on the hero rail and gets the full four-face
+  turn. Needs `side`, `front`, `back` and hand-tuned `hooks`. Keep it to 3–5.
+- **`grid`** — everything else. No bar, no hook: a normal product card that
+  still turns front→back, and tilts if you only shot one photo. `views.front`
+  is enough; `views.back` is optional.
+
+`tier` is optional and defaults to `rack`, so the existing five pieces behave
+exactly as before.
+
+**Adding a piece:** https://rv2hex.github.io/THYRD.777/admin/ — see
+`admin/README.md` for the token, the photo rules and the hook slider. The admin
+converts to WebP (1200 px, 86%), uploads images first and `products.json` last,
+so the live site never points at a file that isn't there yet.
+
+**By hand:** change a price in `products.json` on GitHub. To remove a piece,
+delete its object and optionally its folder under `assets/products/`.
+
+### Hook values
+
+`hooks` is the distance from the top of the image to the metal hook, as a
+percentage of image height. The three surfaces seat it differently — hero
+`hook * 2 + 2`, collection card `hook + 1.4`, product view `hook - 0.1` — because
+each sizes the image against a different box. Reuse the old value when a new
+photo has the same crop; otherwise use the admin slider and check both the rail
+and the card.
 
 ## Notes
 
@@ -131,5 +163,7 @@ python3 -m http.server 8099 --bind 127.0.0.1
   effects were hand-ported to CSS/JS.
 - `qa-output/` and `process.py` are reference material from the build; the old
   `_*.html` probes have been removed.
-- Not included: payment, inventory, analytics, CMS. WhatsApp is the checkout by
-  design.
+- Not included: payment, inventory, analytics. WhatsApp is the checkout by
+  design. Publishing is a GitHub commit, not a CMS.
+- The demo alert is off (`DEMO.notice = ""` in `app.js`). Set it back to a string
+  to show a preview banner again.

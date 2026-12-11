@@ -8,10 +8,15 @@ step.
 
 ## Run locally
 
+Open `index.html` directly, or serve the folder:
+
 ```bash
 python3 -m http.server 8099 --bind 127.0.0.1
 # http://127.0.0.1:8099/
 ```
+
+Browsers block `fetch()` on `file://`, so the direct-open preview reads
+`catalogue.js`. Served, the page reads `products.json`.
 
 ## Demo notice
 
@@ -21,8 +26,11 @@ to `""` (or `oncePerSession: false`) when the store goes live.
 ## Structure
 
 - `index.html` — page, SEO meta, Open Graph, JSON-LD
-- `styles.css` — layout, type, responsive rules
-- `app.js` — products, rack, product view, bag, WhatsApp checkout
+- `styles.css` — layout, type, hang tags, responsive rules
+- `app.js` — rack, product view, bag, WhatsApp checkout
+- `products.json` — the catalogue (prices, copy, views, hooks)
+- `catalogue.js` — the same catalogue for `file://` previews
+- `admin/` — add-a-piece page that writes `products.json` and `catalogue.js`
 - `assets/` — brand marks and transparent product images
 - `progress/` — build screenshots
 - `process.py` — image pipeline (raw `Products/` sources are kept locally and
