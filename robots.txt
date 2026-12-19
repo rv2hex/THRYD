@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://rv2hex.github.io/THYRD.777/sitemap.xml
+Sitemap: https://rv2hex.github.io/THRYD/sitemap.xml

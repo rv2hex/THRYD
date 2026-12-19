@@ -140,7 +140,7 @@ Two tiers:
 `tier` is optional and defaults to `rack`, so the existing five pieces behave
 exactly as before.
 
-**Adding a piece:** https://rv2hex.github.io/THYRD.777/admin/ — see
+**Adding a piece:** https://rv2hex.github.io/THRYD/admin/ — see
 `admin/README.md` for the token, the photo rules and the hook slider. The admin
 converts to WebP (1200 px, 86%), uploads images first and `products.json` last,
 so the live site never points at a file that isn't there yet.
@@ -167,3 +167,5 @@ and the card.
   design. Publishing is a GitHub commit, not a CMS.
 - The demo alert is off (`DEMO.notice = ""` in `app.js`). Set it back to a string
   to show a preview banner again.
+
+- 2026-12-19 pass: product images converted to WebP (q80, ~9% of PNG bytes), fonts self-hosted (Google Fonts links removed), centre rack side image preloaded + `fetchpriority=high`, stat/step label contrast raised to AA, `bagBtn` + RV2 credit accessible names aligned with visible text, about logo / lookbook images sized, and all `THYRD.777` URLs (canonical, OG, JSON-LD, sitemap, robots, admin repo name, README) repointed to the live `/THRYD/` path.

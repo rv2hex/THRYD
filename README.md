@@ -4,7 +4,7 @@ Demo storefront for **THRYD. / Third Eye** — unisex streetwear, baggy fits,
 neutral tones. One rack, five pieces, WhatsApp booking. No framework, no build
 step.
 
-**Live:** https://rv2hex.github.io/THYRD.777/
+**Live:** https://rv2hex.github.io/THRYD/
 
 ## Run locally
 
@@ -31,7 +31,7 @@ to `""` (or `oncePerSession: false`) when the store goes live.
 - `products.json` — the catalogue (prices, copy, views, hooks)
 - `catalogue.js` — the same catalogue for `file://` previews
 - `admin/` — add-a-piece page that writes `products.json` and `catalogue.js`
-- `assets/` — brand marks and transparent product images
+- `assets/` — brand marks, transparent product images (WebP served; original PNGs kept beside them) and self-hosted fonts (`assets/fonts/`, with `OFL-NOTICE.md`)
 - `progress/` — build screenshots
 - `process.py` — image pipeline (raw `Products/` sources are kept locally and
   are not committed)
@@ -40,7 +40,7 @@ to `""` (or `oncePerSession: false`) when the store goes live.
 ## SEO
 
 Canonical, OG/Twitter and JSON-LD all use
-`https://rv2hex.github.io/THYRD.777/`. If the site moves to a custom domain,
+`https://rv2hex.github.io/THRYD/`. If the site moves to a custom domain,
 update those URLs in `index.html`, plus `robots.txt` and `sitemap.xml`.
 
 ## License

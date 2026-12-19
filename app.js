@@ -221,6 +221,9 @@ function buildRack(products, mount, copies = 1) {
       im.src = l.src;
       im.alt = `${p.name} — ${l.key} view`;
       im.draggable = false;
+      im.decoding = "async";
+      // opening LCP candidate: centre piece of the middle copy, first layer
+      if (c === 1 && i === Math.floor(products.length / 2) && l === ls[0]) im.fetchPriority = "high";
       if (l.flip) im.dataset.flip = "1";            // mirrored other-side view
       im.style.top = seat(p, l.key, 2, 2);          // bar rests in the hook's crook
       turn.appendChild(im);
@@ -1243,6 +1246,7 @@ document.getElementById("pvBag").onclick = () => {
 function renderBag() {
   const count = bag.reduce((n, i) => n + i.qty, 0);
   document.getElementById("bagCount").textContent = count;
+  document.getElementById("bagBtn").setAttribute("aria-label", `Bag ${count} — open bag`);
   document.getElementById("pvBagCount").textContent = count;
   document.getElementById("bagTotal").textContent =
     money(bag.reduce((n, i) => n + i.qty * i.product.price, 0));

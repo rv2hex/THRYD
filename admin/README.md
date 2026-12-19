@@ -5,7 +5,7 @@ lives in `products.json`, and every photo lives in `assets/products/`. The admin
 page writes both to the repo through GitHub's API, so publishing is just a
 commit. GitHub Pages then serves the new version, usually in 1–10 minutes.
 
-**The admin:** https://rv2hex.github.io/THYRD.777/admin/
+**The admin:** https://rv2hex.github.io/THRYD/admin/
 
 Do not bookmark the admin on a shared computer — the GitHub token is kept in
 that browser's local storage.
@@ -15,7 +15,7 @@ that browser's local storage.
 ## One-time setup
 
 1. GitHub → Settings → Developer settings → **Fine-grained personal access tokens** → Generate new token.
-2. Repository access: **Only select repositories** → `rv2hex/THYRD.777`.
+2. Repository access: **Only select repositories** → `rv2hex/THRYD`.
 3. Permissions → Repository permissions → **Contents: Read and write**. Nothing else.
 4. Copy the token, open the admin page, paste it into the token field.
 
